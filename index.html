@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cloud Seeding & Artificial Rain 3D Simulation</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            overflow: hidden;
+            background: linear-gradient(to bottom, #87CEEB, #1E90FF);
+            color: #fff;
+        }
+        
+        #container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        
+        #ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none;
+        }
+        
+        .panel {
+            position: absolute;
+            background: rgba(0, 0, 30, 0.7);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            pointer-events: all;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        #control-panel {
+            top: 20px;
+            left: 20px;
+            width: 300px;
+        }
+        
+        #info-panel {
+            bottom: 20px;
+            right: 20px;
+            width: 320px;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        
+        h1 {
+            font-size: 22px;
+            margin-bottom: 15px;
+            color: #87CEEB;
+            text-align: center;
+        }
+        
+        h2 {
+            font-size: 16px;
+            margin: 15px 0 10px;
+            color: #87CEEB;
+        }
+        
+        .button-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        button {
+            background: linear-gradient(to bottom, #4A90E2, #357ABD);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 15px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            flex: 1;
+            min-width: 120px;
+        }
+        
+        button:hover {
+            background: linear-gradient(to bottom, #5A9FEF, #468ACC);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        button:disabled {
+            background: #555;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .slider-container {
+            margin-bottom: 15px;
+        }
+        
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+        }
+        
+        .slider-label span {
+            font-size: 14px;
+        }
+        
+        .slider {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.2);
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #4A90E2;
+            cursor: pointer;
+        }
+        
+        .indicators {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .indicator {
+            background: rgba(0, 0, 30, 0.5);
+            padding: 8px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        
+        .indicator-label {
+            font-size: 12px;
+            color: #87CEEB;
+        }
+        
+        .indicator-value {
+            font-size: 16px;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+        
+        .status-on {
+            color: #4CAF50;
+        }
+        
+        .status-off {
+            color: #F44336;
+        }
+        
+        .timer-display {
+            text-align: center;
+            margin: 10px 0;
+            font-size: 14px;
+            color: #87CEEB;
+        }
+        
+        .timer-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #fff;
+            margin-top: 5px;
+        }
+        
+        #educational-notes {
+            font-size: 13px;
+            line-height: 1.5;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(to right, #4A90E2, #5A9FEF);
+            border-radius: 4px;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        
+        @media (max-width: 768px) {
+            #control-panel, #info-panel {
+                position: relative;
+                width: calc(100% - 40px);
+                margin: 10px auto;
+                left: 0;
+                right: 0;
+            }
+            
+            #control-panel {
+                top: 10px;
+            }
+            
+            #info-panel {
+                bottom: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="canvas-container"></div>
+        
+        <div id="ui-overlay">
+            <div id="control-panel" class="panel">
+                <h1>Cloud Seeding Simulation</h1>
+                
+                <div class="button-group">
+                    <button id="start-btn">Start Simulation</button>
+                    <button id="reset-btn" disabled>Reset Scene</button>
+                </div>
+                
+                <div class="button-group">
+                    <button id="seed-btn" disabled>Release Dry Ice</button>
+                    <button id="stop-rain-btn" disabled>Stop Rain</button>
+                </div>
+                
+                <div class="button-group">
+                    <button id="stop-flight-btn" disabled>Pause Flight</button>
+                    <button id="resume-flight-btn" disabled>Resume Flight</button>
+                </div>
+                
+                <div class="timer-display">
+                    <div>Time to Rain:</div>
+                    <div class="timer-value" id="rain-timer">0s</div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="rain-progress"></div>
+                    </div>
+                </div>
+                
+                <h2>Simulation Controls</h2>
+                
+                <div class="slider-container">
+                    <div class="slider-label">
+                        <span>Cloud Intensity</span>
+                        <span id="cloud-intensity-value">50%</span>
+                    </div>
+                    <input type="range" min="0" max="100" value="50" class="slider" id="cloud-intensity">
+                </div>
+                
+                <div class="slider-container">
+                    <div class="slider-label">
+                        <span>Flight Speed</span>
+                        <span id="flight-speed-value">1.0x</span>
+                    </div>
+                    <input type="range" min="5" max="20" value="10" class="slider" id="flight-speed">
+                </div>
+                
+                <div class="slider-container">
+                    <div class="slider-label">
+                        <span>Dry Ice Intensity</span>
+                        <span id="dry-ice-value">50%</span>
+                    </div>
+                    <input type="range" min="0" max="100" value="50" class="slider" id="dry-ice-intensity">
+                </div>
+                
+                <div class="slider-container">
+                    <div class="slider-label">
+                        <span>Rain Delay</span>
+                        <span id="rain-delay-value">5s</span>
+                    </div>
+                    <input type="range" min="1" max="15" value="5" class="slider" id="rain-delay">
+                </div>
+                
+                <h2>Status Indicators</h2>
+                <div class="indicators">
+                    <div class="indicator">
+                        <div class="indicator-label">Cloud Temperature</div>
+                        <div class="indicator-value" id="cloud-temp">15°C</div>
+                    </div>
+                    <div class="indicator">
+                        <div class="indicator-label">Moisture Level</div>
+                        <div class="indicator-value" id="moisture-level">65%</div>
+                    </div>
+                    <div class="indicator">
+                        <div class="indicator-label">Rain Status</div>
+                        <div class="indicator-value status-off" id="rain-status">Off</div>
+                    </div>
+                    <div class="indicator">
+                        <div class="indicator-label">Seeding Active</div>
+                        <div class="indicator-value status-off" id="seeding-status">No</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="info-panel" class="panel">
+                <h2>Educational Notes</h2>
+                <p>Cloud seeding uses particles like silver iodide or dry ice to cool and condense water vapor in clouds, forming raindrops.</p>
+                <p>This simulation demonstrates how temperature change and moisture saturation cause rainfall through artificial means.</p>
+                
+                <div id="educational-notes">
+                    <p><strong>Process:</strong></p>
+                    <ol>
+                        <li>Aircraft releases dry ice into clouds</li>
+                        <li>Dry ice cools the surrounding air (sublimation)</li>
+                        <li>Water vapor condenses into droplets around ice nuclei</li>
+                        <li>Droplets grow and fall as rain</li>
+                    </ol>
+                    
+                    <p><strong>Key Factors:</strong></p>
+                    <ul>
+                        <li>Dry ice falls slowly, allowing time for sublimation</li>
+                        <li>Temperature drop triggers condensation</li>
+                        <li>Rain begins after sufficient cloud saturation</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Main Three.js simulation
+        document.addEventListener('DOMContentLoaded', function() {
+            // Scene setup
+            const scene = new THREE.Scene();
+            scene.fog = new THREE.Fog(0x87CEEB, 50, 300);
+            
+            const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 20, 40);
+            
+            const renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+            
+            // Orbit controls
+            const controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0x404040, 0.6);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+            directionalLight.position.set(50, 50, 25);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.width = 2048;
+            directionalLight.shadow.mapSize.height = 2048;
+            directionalLight.shadow.camera.near = 0.5;
+            directionalLight.shadow.camera.far = 500;
+            directionalLight.shadow.camera.left = -100;
+            directionalLight.shadow.camera.right = 100;
+            directionalLight.shadow.camera.top = 100;
+            directionalLight.shadow.camera.bottom = -100;
+            scene.add(directionalLight);
+            
+            // Add a point light for dry ice glow effect
+            const dryIceGlow = new THREE.PointLight(0x88CCFF, 0.5, 20);
+            dryIceGlow.visible = false;
+            scene.add(dryIceGlow);
+            
+            // Ground
+            const groundGeometry = new THREE.PlaneGeometry(200, 200, 32, 32);
+            const groundMaterial = new THREE.MeshLambertMaterial({ 
+                color: 0x3A7734,
+                side: THREE.DoubleSide
+            });
+            const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+            ground.rotation.x = -Math.PI / 2;
+            ground.position.y = -5;
+            ground.receiveShadow = true;
+            scene.add(ground);
+            
+            // Add some terrain variation
+            const groundVertices = groundGeometry.attributes.position.array;
+            for (let i = 0; i < groundVertices.length; i += 3) {
+                if (i % 9 === 0) { // Only modify every third vertex for performance
+                    groundVertices[i + 2] = Math.sin(groundVertices[i] * 0.1) * Math.cos(groundVertices[i + 1] * 0.1) * 2;
+                }
+            }
+            groundGeometry.attributes.position.needsUpdate = true;
+            groundGeometry.computeVertexNormals();
+            
+            // Create houses and streets
+            const buildingsGroup = new THREE.Group();
+            scene.add(buildingsGroup);
+            
+            // Function to create a simple house
+            function createHouse(x, z) {
+                const houseGroup = new THREE.Group();
+                
+                // House base
+                const baseGeometry = new THREE.BoxGeometry(4, 3, 4);
+                const baseMaterial = new THREE.MeshLambertMaterial({ color: 0xD2691E });
+                const base = new THREE.Mesh(baseGeometry, baseMaterial);
+                base.position.y = 1.5;
+                base.castShadow = true;
+                base.receiveShadow = true;
+                houseGroup.add(base);
+                
+                // Roof
+                const roofGeometry = new THREE.ConeGeometry(3, 2, 4);
+                const roofMaterial = new THREE.MeshLambertMaterial({ color: 0x8B0000 });
+                const roof = new THREE.Mesh(roofGeometry, roofMaterial);
+                roof.position.y = 4;
+                roof.rotation.y = Math.PI / 4;
+                roof.castShadow = true;
+                houseGroup.add(roof);
+                
+                // Door
+                const doorGeometry = new THREE.BoxGeometry(1, 2, 0.2);
+                const doorMaterial = new THREE.MeshLambertMaterial({ color: 0x654321 });
+                const door = new THREE.Mesh(doorGeometry, doorMaterial);
+                door.position.set(0, 1, 2);
+                houseGroup.add(door);
+                
+                // Windows
+                const windowGeometry = new THREE.BoxGeometry(0.8, 0.8, 0.1);
+                const windowMaterial = new THREE.MeshLambertMaterial({ color: 0x87CEEB });
+                
+                const window1 = new THREE.Mesh(windowGeometry, windowMaterial);
+                window1.position.set(-1.2, 2, 2);
+                houseGroup.add(window1);
+                
+                const window2 = new THREE.Mesh(windowGeometry, windowMaterial);
+                window2.position.set(1.2, 2, 2);
+                houseGroup.add(window2);
+                
+                houseGroup.position.set(x, -5, z);
+                return houseGroup;
+            }
+            
+            // Function to create a street
+            function createStreet(x, z, length, rotation) {
+                const streetGeometry = new THREE.PlaneGeometry(4, length);
+                const streetMaterial = new THREE.MeshLambertMaterial({ color: 0x333333 });
+                const street = new THREE.Mesh(streetGeometry, streetMaterial);
+                street.rotation.x = -Math.PI / 2;
+                street.position.set(x, -4.95, z);
+                street.rotation.y = rotation;
+                street.receiveShadow = true;
+                
+                // Add street markings
+                const markingGeometry = new THREE.PlaneGeometry(0.2, 1);
+                const markingMaterial = new THREE.MeshLambertMaterial({ color: 0xFFFF00 });
+                
+                for (let i = -length/2 + 1; i < length/2 - 1; i += 3) {
+                    const marking = new THREE.Mesh(markingGeometry, markingMaterial);
+                    marking.rotation.x = -Math.PI / 2;
+                    marking.position.set(0, -4.9, i);
+                    street.add(marking);
+                }
+                
+                return street;
+            }
+            
+            // Create a small village with houses and streets
+            const houses = [];
+            houses.push(createHouse(-15, -10));
+            houses.push(createHouse(-10, -15));
+            houses.push(createHouse(-5, -10));
+            houses.push(createHouse(5, -15));
+            houses.push(createHouse(10, -10));
+            houses.push(createHouse(15, -15));
+            
+            houses.forEach(house => {
+                buildingsGroup.add(house);
+            });
+            
+            // Create streets
+            const streets = [];
+            streets.push(createStreet(-10, -10, 20, 0));
+            streets.push(createStreet(0, -15, 30, Math.PI / 2));
+            
+            streets.forEach(street => {
+                buildingsGroup.add(street);
+            });
+            
+            // Sky gradient
+            const skyGeometry = new THREE.SphereGeometry(150, 32, 32);
+            const skyMaterial = new THREE.ShaderMaterial({
+                vertexShader: `
+                    varying vec3 vWorldPosition;
+                    void main() {
+                        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+                        vWorldPosition = worldPosition.xyz;
+                        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                    }
+                `,
+                fragmentShader: `
+                    uniform vec3 topColor;
+                    uniform vec3 bottomColor;
+                    uniform float offset;
+                    uniform float exponent;
+                    varying vec3 vWorldPosition;
+                    
+                    void main() {
+                        float h = normalize(vWorldPosition + offset).y;
+                        gl_FragColor = vec4(mix(bottomColor, topColor, max(pow(max(h, 0.0), exponent), 0.0)), 1.0);
+                    }
+                `,
+                uniforms: {
+                    topColor: { value: new THREE.Color(0x0077ff) },
+                    bottomColor: { value: new THREE.Color(0x87CEEB) },
+                    offset: { value: 33 },
+                    exponent: { value: 0.6 }
+                },
+                side: THREE.BackSide
+            });
+            const sky = new THREE.Mesh(skyGeometry, skyMaterial);
+            scene.add(sky);
+            
+            // Clouds
+            const clouds = [];
+            const cloudCount = 15;
+            const cloudGroup = new THREE.Group();
+            scene.add(cloudGroup);
+            
+            function createCloud(x, y, z) {
+                const cloudGeometry = new THREE.SphereGeometry(5, 7, 7);
+                const cloudMaterial = new THREE.MeshLambertMaterial({
+                    color: 0xffffff,
+                    transparent: true,
+                    opacity: 0.7
+                });
+                
+                const cloud = new THREE.Mesh(cloudGeometry, cloudMaterial);
+                cloud.position.set(x, y, z);
+                cloud.castShadow = true;
+                cloud.receiveShadow = true;
+                
+                // Add some random smaller spheres to make it look more like a cloud
+                const cloudParts = 5;
+                for (let i = 0; i < cloudParts; i++) {
+                    const partSize = 2 + Math.random() * 3;
+                    const partGeometry = new THREE.SphereGeometry(partSize, 5, 5);
+                    const part = new THREE.Mesh(partGeometry, cloudMaterial);
+                    
+                    part.position.set(
+                        (Math.random() - 0.5) * 8,
+                        (Math.random() - 0.5) * 4,
+                        (Math.random() - 0.5) * 8
+                    );
+                    
+                    cloud.add(part);
+                }
+                
+                cloud.userData = {
+                    originalY: y,
+                    intensity: 0.5 + Math.random() * 0.5,
+                    moisture: 0.3 + Math.random() * 0.7,
+                    temperature: 10 + Math.random() * 10,
+                    isSeeded: false,
+                    rainTimer: 0,
+                    rainDelay: 5 // seconds
+                };
+                
+                clouds.push(cloud);
+                cloudGroup.add(cloud);
+            }
+            
+            // Create initial clouds
+            for (let i = 0; i < cloudCount; i++) {
+                createCloud(
+                    Math.random() * 100 - 50,
+                    10 + Math.random() * 15,
+                    Math.random() * 100 - 50
+                );
+            }
+            
+            // Airplane
+            const airplaneGroup = new THREE.Group();
+            scene.add(airplaneGroup);
+            
+            // Airplane body
+            const bodyGeometry = new THREE.CylinderGeometry(0.5, 0.5, 6, 8);
+            const bodyMaterial = new THREE.MeshPhongMaterial({ color: 0xffffff });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.rotation.z = Math.PI / 2;
+            airplaneGroup.add(body);
+            
+            // Airplane wings
+            const wingGeometry = new THREE.BoxGeometry(8, 0.2, 2);
+            const wingMaterial = new THREE.MeshPhongMaterial({ color: 0xffffff });
+            const wing = new THREE.Mesh(wingGeometry, wingMaterial);
+            wing.position.set(0, 0, 0);
+            airplaneGroup.add(wing);
+            
+            // Airplane tail
+            const tailGeometry = new THREE.BoxGeometry(1.5, 2, 0.2);
+            const tail = new THREE.Mesh(tailGeometry, wingMaterial);
+            tail.position.set(-2.5, 1, 0);
+            airplaneGroup.add(tail);
+            
+            airplaneGroup.position.set(-50, 25, 0);
+            airplaneGroup.castShadow = true;
+            
+            // Dry ice particles - larger and slower
+            const dryIceParticles = new THREE.Group();
+            scene.add(dryIceParticles);
+            
+            const dryIceGeometry = new THREE.SphereGeometry(0.4, 8, 8);
+            const dryIceMaterial = new THREE.MeshBasicMaterial({
+                color: 0xFFFFFF,
+                transparent: true,
+                opacity: 0.9
+            });
+            
+            // Rain particles - larger for better visibility
+            const rainGroup = new THREE.Group();
+            scene.add(rainGroup);
+            
+            const rainGeometry = new THREE.CylinderGeometry(0.15, 0.15, 2, 5);
+            const rainMaterial = new THREE.MeshBasicMaterial({
+                color: 0x88CCFF,
+                transparent: true,
+                opacity: 0.8
+            });
+            
+            // Water accumulation effect on ground
+            const waterGroup = new THREE.Group();
+            scene.add(waterGroup);
+            
+            // Simulation state
+            const state = {
+                isRunning: false,
+                isSeeding: false,
+                isRaining: false,
+                isFlightStopped: false,
+                flightSpeed: 1.0,
+                cloudIntensity: 0.5,
+                dryIceIntensity: 0.5,
+                rainDelay: 5, // seconds
+                timeToRain: 0,
+                airplanePath: {
+                    start: new THREE.Vector3(-50, 25, 0),
+                    end: new THREE.Vector3(50, 25, 0),
+                    progress: 0
+                }
+            };
+            
+            // UI Elements
+            const startBtn = document.getElementById('start-btn');
+            const resetBtn = document.getElementById('reset-btn');
+            const seedBtn = document.getElementById('seed-btn');
+            const stopRainBtn = document.getElementById('stop-rain-btn');
+            const stopFlightBtn = document.getElementById('stop-flight-btn');
+            const resumeFlightBtn = document.getElementById('resume-flight-btn');
+            const cloudIntensitySlider = document.getElementById('cloud-intensity');
+            const flightSpeedSlider = document.getElementById('flight-speed');
+            const dryIceIntensitySlider = document.getElementById('dry-ice-intensity');
+            const rainDelaySlider = document.getElementById('rain-delay');
+            
+            const cloudIntensityValue = document.getElementById('cloud-intensity-value');
+            const flightSpeedValue = document.getElementById('flight-speed-value');
+            const dryIceValue = document.getElementById('dry-ice-value');
+            const rainDelayValue = document.getElementById('rain-delay-value');
+            const cloudTemp = document.getElementById('cloud-temp');
+            const moistureLevel = document.getElementById('moisture-level');
+            const rainStatus = document.getElementById('rain-status');
+            const seedingStatus = document.getElementById('seeding-status');
+            const rainTimer = document.getElementById('rain-timer');
+            const rainProgress = document.getElementById('rain-progress');
+            
+            // Event Listeners
+            startBtn.addEventListener('click', startSimulation);
+            resetBtn.addEventListener('click', resetSimulation);
+            seedBtn.addEventListener('click', startSeeding);
+            stopRainBtn.addEventListener('click', stopRain);
+            stopFlightBtn.addEventListener('click', stopFlight);
+            resumeFlightBtn.addEventListener('click', resumeFlight);
+            
+            cloudIntensitySlider.addEventListener('input', updateCloudIntensity);
+            flightSpeedSlider.addEventListener('input', updateFlightSpeed);
+            dryIceIntensitySlider.addEventListener('input', updateDryIceIntensity);
+            rainDelaySlider.addEventListener('input', updateRainDelay);
+            
+            function startSimulation() {
+                state.isRunning = true;
+                startBtn.disabled = true;
+                resetBtn.disabled = false;
+                seedBtn.disabled = false;
+                stopFlightBtn.disabled = false;
+                
+                // Reset airplane position
+                state.airplanePath.progress = 0;
+                airplaneGroup.position.copy(state.airplanePath.start);
+            }
+            
+            function resetSimulation() {
+                state.isRunning = false;
+                state.isSeeding = false;
+                state.isRaining = false;
+                state.isFlightStopped = false;
+                state.timeToRain = 0;
+                
+                startBtn.disabled = false;
+                resetBtn.disabled = true;
+                seedBtn.disabled = true;
+                stopRainBtn.disabled = true;
+                stopFlightBtn.disabled = true;
+                resumeFlightBtn.disabled = true;
+                
+                // Reset airplane
+                state.airplanePath.progress = 0;
+                airplaneGroup.position.copy(state.airplanePath.start);
+                
+                // Reset clouds
+                clouds.forEach(cloud => {
+                    cloud.userData.isSeeded = false;
+                    cloud.userData.rainTimer = 0;
+                    cloud.material.opacity = 0.7;
+                    cloud.material.color.set(0xffffff);
+                });
+                
+                // Clear particles
+                while(dryIceParticles.children.length > 0) { 
+                    dryIceParticles.remove(dryIceParticles.children[0]); 
+                }
+                while(rainGroup.children.length > 0) { 
+                    rainGroup.remove(rainGroup.children[0]); 
+                }
+                while(waterGroup.children.length > 0) { 
+                    waterGroup.remove(waterGroup.children[0]); 
+                }
+                
+                // Hide dry ice glow
+                dryIceGlow.visible = false;
+                
+                updateUI();
+            }
+            
+            function startSeeding() {
+                if (!state.isRunning) return;
+                
+                state.isSeeding = true;
+                stopRainBtn.disabled = false;
+                
+                // Reset rain timer
+                state.timeToRain = state.rainDelay;
+                
+                updateUI();
+            }
+            
+            function stopRain() {
+                state.isRaining = false;
+                state.isSeeding = false;
+                state.timeToRain = 0;
+                updateUI();
+            }
+            
+            function stopFlight() {
+                state.isFlightStopped = true;
+                stopFlightBtn.disabled = true;
+                resumeFlightBtn.disabled = false;
+            }
+            
+            function resumeFlight() {
+                state.isFlightStopped = false;
+                stopFlightBtn.disabled = false;
+                resumeFlightBtn.disabled = true;
+            }
+            
+            function updateCloudIntensity() {
+                const value = parseInt(cloudIntensitySlider.value);
+                state.cloudIntensity = value / 100;
+                cloudIntensityValue.textContent = `${value}%`;
+                
+                // Update cloud appearance
+                clouds.forEach(cloud => {
+                    cloud.material.opacity = 0.3 + (state.cloudIntensity * 0.7);
+                    cloud.userData.moisture = state.cloudIntensity;
+                });
+                
+                updateUI();
+            }
+            
+            function updateFlightSpeed() {
+                const value = parseInt(flightSpeedSlider.value);
+                state.flightSpeed = value / 10;
+                flightSpeedValue.textContent = `${state.flightSpeed.toFixed(1)}x`;
+            }
+            
+            function updateDryIceIntensity() {
+                const value = parseInt(dryIceIntensitySlider.value);
+                state.dryIceIntensity = value / 100;
+                dryIceValue.textContent = `${value}%`;
+            }
+            
+            function updateRainDelay() {
+                const value = parseInt(rainDelaySlider.value);
+                state.rainDelay = value;
+                rainDelayValue.textContent = `${value}s`;
+                
+                // Update all clouds
+                clouds.forEach(cloud => {
+                    cloud.userData.rainDelay = value;
+                });
+            }
+            
+            function updateUI() {
+                // Update cloud temperature and moisture
+                let avgTemp = 0;
+                let avgMoisture = 0;
+                
+                clouds.forEach(cloud => {
+                    avgTemp += cloud.userData.temperature;
+                    avgMoisture += cloud.userData.moisture;
+                });
+                
+                avgTemp /= clouds.length;
+                avgMoisture /= clouds.length;
+                
+                cloudTemp.textContent = `${avgTemp.toFixed(1)}°C`;
+                moistureLevel.textContent = `${Math.round(avgMoisture * 100)}%`;
+                
+                // Update status indicators
+                if (state.isRaining) {
+                    rainStatus.textContent = "On";
+                    rainStatus.className = "indicator-value status-on";
+                } else {
+                    rainStatus.textContent = "Off";
+                    rainStatus.className = "indicator-value status-off";
+                }
+                
+                if (state.isSeeding) {
+                    seedingStatus.textContent = "Yes";
+                    seedingStatus.className = "indicator-value status-on";
+                } else {
+                    seedingStatus.textContent = "No";
+                    seedingStatus.className = "indicator-value status-off";
+                }
+                
+                // Update rain timer
+                if (state.isSeeding && !state.isRaining) {
+                    rainTimer.textContent = `${state.timeToRain.toFixed(1)}s`;
+                    const progress = 100 - (state.timeToRain / state.rainDelay * 100);
+                    rainProgress.style.width = `${progress}%`;
+                } else if (state.isRaining) {
+                    rainTimer.textContent = "Raining!";
+                    rainProgress.style.width = "100%";
+                } else {
+                    rainTimer.textContent = "0s";
+                    rainProgress.style.width = "0%";
+                }
+            }
+            
+            // Animation loop
+            function animate() {
+                requestAnimationFrame(animate);
+                
+                if (state.isRunning && !state.isFlightStopped) {
+                    // Move airplane
+                    state.airplanePath.progress += 0.002 * state.flightSpeed;
+                    
+                    if (state.airplanePath.progress > 1) {
+                        state.airplanePath.progress = 0;
+                    }
+                    
+                    const newPos = new THREE.Vector3();
+                    newPos.lerpVectors(state.airplanePath.start, state.airplanePath.end, state.airplanePath.progress);
+                    airplaneGroup.position.copy(newPos);
+                    
+                    // Add slight up and down motion to airplane
+                    airplaneGroup.position.y = 25 + Math.sin(state.airplanePath.progress * Math.PI * 4) * 2;
+                    
+                    // Emit dry ice particles when seeding
+                    if (state.isSeeding) {
+                        for (let i = 0; i < 3; i++) {
+                            const particle = new THREE.Mesh(dryIceGeometry, dryIceMaterial);
+                            particle.position.copy(airplaneGroup.position);
+                            
+                            // Random offset
+                            particle.position.x += (Math.random() - 0.5) * 3;
+                            particle.position.y += (Math.random() - 0.5) * 2;
+                            particle.position.z += (Math.random() - 0.5) * 3;
+                            
+                            particle.userData = {
+                                velocity: new THREE.Vector3(
+                                    (Math.random() - 0.5) * 0.05, // Very slow horizontal movement
+                                    -0.05 - Math.random() * 0.03, // Very slow falling
+                                    (Math.random() - 0.5) * 0.05  // Very slow horizontal movement
+                                ),
+                                life: 1.0,
+                                rotationSpeed: (Math.random() - 0.5) * 0.02
+                            };
+                            
+                            dryIceParticles.add(particle);
+                        }
+                        
+                        // Update dry ice glow position
+                        dryIceGlow.position.copy(airplaneGroup.position);
+                        dryIceGlow.position.y -= 5;
+                        dryIceGlow.visible = true;
+                    } else {
+                        dryIceGlow.visible = false;
+                    }
+                    
+                    // Update dry ice particles
+                    for (let i = dryIceParticles.children.length - 1; i >= 0; i--) {
+                        const particle = dryIceParticles.children[i];
+                        particle.position.add(particle.userData.velocity);
+                        particle.rotation.x += particle.userData.rotationSpeed;
+                        particle.rotation.y += particle.userData.rotationSpeed;
+                        particle.userData.life -= 0.005; // Longer life for slower particles
+                        particle.material.opacity = particle.userData.life;
+                        
+                        // Check for collision with clouds
+                        clouds.forEach(cloud => {
+                            const distance = particle.position.distanceTo(cloud.position);
+                            if (distance < 10 && !cloud.userData.isSeeded) {
+                                cloud.userData.isSeeded = true;
+                                cloud.userData.temperature -= 5 * state.dryIceIntensity;
+                                
+                                // Change cloud appearance when seeded
+                                cloud.material.color.lerp(new THREE.Color(0x444444), 0.3);
+                                cloud.material.opacity = Math.min(cloud.material.opacity + 0.2, 0.9);
+                            }
+                        });
+                        
+                        // Remove dead particles
+                        if (particle.userData.life <= 0) {
+                            dryIceParticles.remove(particle);
+                        }
+                    }
+                    
+                    // Update time to rain if seeding
+                    if (state.isSeeding && !state.isRaining) {
+                        state.timeToRain -= 0.016; // Approximately 60fps
+                        
+                        if (state.timeToRain <= 0) {
+                            state.isRaining = true;
+                        }
+                    }
+                    
+                    // Update clouds and create rain
+                    let anyRaining = false;
+                    clouds.forEach(cloud => {
+                        // Make clouds float slightly
+                        cloud.position.y = cloud.userData.originalY + Math.sin(Date.now() * 0.001 + cloud.position.x * 0.1) * 0.5;
+                        
+                        if (cloud.userData.isSeeded && state.isRaining) {
+                            anyRaining = true;
+                            
+                            // Create rain particles
+                            if (Math.random() < 0.4 * state.dryIceIntensity) {
+                                const rainDrop = new THREE.Mesh(rainGeometry, rainMaterial);
+                                rainDrop.position.copy(cloud.position);
+                                rainDrop.position.x += (Math.random() - 0.5) * 8;
+                                rainDrop.position.z += (Math.random() - 0.5) * 8;
+                                
+                                rainDrop.userData = {
+                                    velocity: new THREE.Vector3(
+                                        (Math.random() - 0.5) * 0.1,
+                                        -2 - Math.random() * 1,
+                                        (Math.random() - 0.5) * 0.1
+                                    ),
+                                    splashCreated: false
+                                };
+                                
+                                rainGroup.add(rainDrop);
+                            }
+                        }
+                    });
+                    
+                    // Update rain particles
+                    for (let i = rainGroup.children.length - 1; i >= 0; i--) {
+                        const rainDrop = rainGroup.children[i];
+                        rainDrop.position.add(rainDrop.userData.velocity);
+                        
+                        // Remove raindrops that hit the ground and create splash effect
+                        if (rainDrop.position.y < -4) {
+                            if (!rainDrop.userData.splashCreated) {
+                                // Create a simple splash effect
+                                const splashGeometry = new THREE.CircleGeometry(0.5, 8);
+                                const splashMaterial = new THREE.MeshBasicMaterial({
+                                    color: 0x88CCFF,
+                                    transparent: true,
+                                    opacity: 0.7
+                                });
+                                const splash = new THREE.Mesh(splashGeometry, splashMaterial);
+                                splash.rotation.x = -Math.PI / 2;
+                                splash.position.set(rainDrop.position.x, -4.9, rainDrop.position.z);
+                                splash.userData = {
+                                    life: 1.0
+                                };
+                                waterGroup.add(splash);
+                                rainDrop.userData.splashCreated = true;
+                            }
+                            
+                            rainGroup.remove(rainDrop);
+                        }
+                    }
+                    
+                    // Update water splashes
+                    for (let i = waterGroup.children.length - 1; i >= 0; i--) {
+                        const splash = waterGroup.children[i];
+                        splash.userData.life -= 0.02;
+                        splash.material.opacity = splash.userData.life * 0.7;
+                        splash.scale.set(1 + (1 - splash.userData.life), 1 + (1 - splash.userData.life), 1);
+                        
+                        if (splash.userData.life <= 0) {
+                            waterGroup.remove(splash);
+                        }
+                    }
+                    
+                    // If no clouds are raining, turn off rain
+                    if (!anyRaining && state.isRaining) {
+                        state.isRaining = false;
+                        state.isSeeding = false;
+                    }
+                }
+                
+                // Update UI
+                updateUI();
+                
+                // Render scene
+                controls.update();
+                renderer.render(scene, camera);
+            }
+            
+            // Handle window resize
+            window.addEventListener('resize', function() {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+            
+            // Initial UI update
+            updateUI();
+            
+            // Start animation
+            animate();
+        });
+    </script>
+</body>
+</html>
